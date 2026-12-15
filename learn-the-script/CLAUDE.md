@@ -18,6 +18,8 @@ Claude-specific notes.
 - **Never point local code at the production database or a production Resend key.** `run-local.sh` refuses a
   non-SQLite `DATABASE_URL` unless `ALLOW_REMOTE_DB=1`. Local email is disabled by default.
 - British English in UI text.
+- **Say "base word", not "lemma"**, in UI text and notes (levels: letter, word, base word, root; roots are hidden for
+  Greek). Technical names in the data and code (such as a `lemma` table or column) stay as they are.
 
 ## Run locally
 
