@@ -10,7 +10,7 @@ Claude-specific notes.
 
 ## Hard rules
 
-- **`learn-the-script` is the production branch** (Railway deploys it once production is connected to the repo: see
+- **`learn-the-script` is the production branch** (**merging a PR into it deploys production** on Railway: see
   `docs/DEVELOPMENT.md`). Never push to it directly and never merge without Tim's say-so. Work on `lts/<topic>` branches and open a PR into `learn-the-script`.
 - Try risky changes on the **staging** branch (`learn-the-script-staging`) first: see `docs/DEVELOPMENT.md`.
 - **Never commit secrets or user data.** `.env`, `*.db` (except `site/data/word-morphology.db`) and OAuth files are
@@ -18,6 +18,8 @@ Claude-specific notes.
 - **Never point local code at the production database or a production Resend key.** `run-local.sh` refuses a
   non-SQLite `DATABASE_URL` unless `ALLOW_REMOTE_DB=1`. Local email is disabled by default.
 - British English in UI text.
+- **Say "base word", not "lemma"**, in UI text and notes (levels: letter, word, base word, root; roots are hidden for
+  Greek). Technical names in the data and code (such as a `lemma` table or column) stay as they are.
 
 ## Run locally
 
