@@ -7,11 +7,12 @@ recordings into course content.
 
 See `ROADMAP.md` for what to build and in what order, and `SESSION-CHECKLIST.md` for running and processing a session.
 
+**Working rules (branches, local running, staging):** `docs/DEVELOPMENT.md`. Other tools read `AGENTS.md`.
+
 ## Repo layout
 
-- `site/`: the static course site (plain HTML + ES modules, supabase-js from jsDelivr), deployed to
-  GitHub Pages by `.github/workflows/pages.yml`. Supabase URL and anon key go in `site/assets/config.js`.
-  Run locally with `python3 -m http.server 8000 --directory site`.
+- `site/`: the static course site (plain HTML + ES modules, supabase-js from jsDelivr), served by nginx on Railway
+  (`Dockerfile`). `site/assets/config.js` points at **production**: run locally with `python3 run-local.py` only.
 - `supabase/migrations/`: the database schema, RLS and invitation-only signup (hook + auth.users trigger).
   `supabase/seed.sql` holds the first church, cohort and admin. No Supabase CLI or Docker on this Mac:
   migrations are pasted into the SQL editor.
@@ -24,10 +25,10 @@ See `ROADMAP.md` for what to build and in what order, and `SESSION-CHECKLIST.md`
 
 ## Architecture decisions (agreed)
 
-- **Front end:** static site on GitHub Pages at `fid.languagegateways.com`
+- **Front end:** static site on Railway at `fid.languagegateways.com`
   (`fid` = Flourishing in Diversity; future courses get their own subdomains). The public landing page
   (Book us / Recommend us) can live at `languagegateways.com`.
-- **Backend:** Supabase for auth (email + password, and Google sign-in), Postgres, storage, and Edge Functions
+- **Backend:** self-hosted Supabase on Railway for auth (email + password, and Google sign-in), Postgres, storage, and Edge Functions
   (for Claude API calls such as the précis and takeaway summaries).
 - **The repo and the Pages site are public. Never commit gated content:** no transcripts, table write-ups,
   attendee data or raw recordings. Gated content lives in Supabase behind row-level security (RLS).

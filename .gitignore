@@ -11,3 +11,4 @@ sessions-private/
 .venv/
 node_modules/
 .DS_Store
+!.env.example

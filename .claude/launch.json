@@ -2,10 +2,10 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "site",
+      "name": "fid",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8000", "--directory", "site"],
-      "port": 8000
+      "runtimeArgs": ["run-local.py"],
+      "port": 8020
     }
   ]
 }
