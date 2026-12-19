@@ -1,6 +1,6 @@
 # Shared Language Gateways accounts
 
-Railway release: 28 November 2026. The FID Railway site and the LTS public site use the shared account store. The FID custom domain still uses Supabase Cloud.
+Railway release: 28 November 2026. The FID Railway site and the LTS public site use the shared account store. (Later: the FID custom domain moved to Railway and the Supabase Cloud project was deleted in December 2026.)
 
 ## Decision
 
