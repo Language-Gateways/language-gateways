@@ -25,8 +25,8 @@ python3 run-local.py      # http://localhost:8020
 
 - Without a `.env` the site runs **disconnected**: good for layout and copy.
 - With the two staging values in `.env` (see `.env.example`) it uses the **staging** backend. Use test accounts only.
-  `localhost:8020` is not on staging's allowed return list, so email links and Google sign-in go to the staging site,
-  not back to your machine.
+  `http://localhost:8020` (index, profile and reset pages) is on staging's allowed return list, so links can come back
+  to your machine.
 - There is no local database server (no Docker on Tim's Mac). Check database changes with the tests:
   `cd supabase/tests && npm install && npm test`. Add checks whenever a table or policy changes.
 
