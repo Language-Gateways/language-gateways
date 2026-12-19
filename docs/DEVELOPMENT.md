@@ -8,8 +8,8 @@
 | `fid-staging` | Staging. Push the same commit here to try it first. |
 | `fid/<topic>` | Work in progress; open a PR. |
 
-`main` is the old GitHub Pages and Supabase Cloud version: do not work on it. Whether a merge into `railway-migration`
-deploys by itself is not yet confirmed, so treat every merge as a production release.
+`main` is the old GitHub Pages and Supabase Cloud version: do not work on it. **Merging into `railway-migration` deploys
+production**; pushing to `fid-staging` deploys staging.
 
 ## How it is built
 
@@ -25,10 +25,25 @@ python3 run-local.py      # http://localhost:8020
 
 - Without a `.env` the site runs **disconnected**: good for layout and copy.
 - With the two staging values in `.env` (see `.env.example`) it uses the **staging** backend. Use test accounts only.
-  Sign-up and password emails go to the private staging test inbox. Approval and admin emails are switched off.
-  Links in emails point at the staging site, not at localhost.
+  `localhost:8020` is not on staging's allowed return list, so email links and Google sign-in go to the staging site,
+  not back to your machine.
 - There is no local database server (no Docker on Tim's Mac). Check database changes with the tests:
   `cd supabase/tests && npm install && npm test`. Add checks whenever a table or policy changes.
+
+## Staging
+
+- Site: https://fid-staging.languagegateways.com (the `fid-web` service in the Railway project **LG Shared Accounts
+  Staging**, whose environment is confusingly called `production`). The same project holds `lts-web`, `staging-mail`,
+  `fixture-seed` and staging's own sign-in and database services, so do not pause or delete it.
+- Email: sign-up and password messages go to `staging-mail` (Mailpit), which has no public address: keep it that way.
+  Read it from that service's Console tab in Railway:
+  `wget -qO- http://localhost:8025/api/v1/messages` lists messages; `.../api/v1/message/latest` shows the newest.
+  Approval and admin emails are switched off (`EMAIL_DELIVERY_DISABLED=true`, no Resend key).
+- **Anyone can create an account** (accounts are shared with Learn the Script). FiD access still needs an invitation
+  or a join link. To give a test account access, add it to `public.invitations` (church `test-church`, cohort
+  `staging-cohort`) and, for the Admin page, to `public.admins`, using `psql` in the Postgres service's Console.
+- Checked in December 2026: sign-up, confirmation email, sign-in, course and Admin page. Not tested: Google sign-in on
+  the `fid-staging` address, password reset, approval emails.
 
 ## Working agreement (any tool, any person)
 
