@@ -17,6 +17,13 @@ A static site (`site/`) served by nginx on Railway, talking to a self-hosted Sup
 database, storage, functions), which Learn the Script shares for accounts (`docs/SHARED-ACCOUNTS.md`). Supabase Cloud
 has been deleted. In staging, `40-staging-config.sh` writes `config.js` from the Railway variables.
 
+## Services switched off to save money
+
+Since December 2026, Realtime, Studio, Meta, Supavisor and imgproxy are switched off in Railway, live and staging. This
+is on purpose. You do not need them to change, test or deploy the site. Turn one on only if you need it: Studio and Meta
+to browse the database in a web screen, Realtime for live updates, imgproxy to resize images, Supavisor for connection
+pooling. Details are in the private GitHub Project.
+
 ## Running it locally
 
 ```bash
