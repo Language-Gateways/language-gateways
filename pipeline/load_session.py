@@ -1,9 +1,10 @@
 """Load a session into Supabase: the shared teaching, and each cohort's session material.
 
     python3 pipeline/load_session.py Sessions/fid-1 --check      # validate only, no network
-    python3 pipeline/load_session.py Sessions/fid-1              # load (a new session stays a draft for admins)
-    python3 pipeline/load_session.py Sessions/fid-1 --publish    # load and publish to members
-    python3 pipeline/load_session.py Sessions/fid-1 --cohort freedom-church-jersey-2026-09
+    python3 pipeline/load_session.py Sessions/fid-1 --to staging      # load into the test site
+    python3 pipeline/load_session.py Sessions/fid-1 --to production   # load live (a new session stays a draft for admins)
+    python3 pipeline/load_session.py Sessions/fid-1 --to production --publish    # load and publish to members
+    python3 pipeline/load_session.py Sessions/fid-1 --to production --cohort freedom-church-jersey-2026-09
                                                                  # load just that cohort's material
     python3 pipeline/load_session.py Sessions/fid-1 --check-links   # also check each song's YouTube link (needs internet)
 
@@ -27,11 +28,11 @@ Folder layout (see docs/LOADING-SESSIONS.md):
 Re-running is safe: parts are upserted, each loaded cohort's material and words for this session are replaced, and
 slides are overwritten. People's progress and notes are kept.
 
-Needs SUPABASE_URL and SUPABASE_SECRET_KEY (Project Settings → API Keys → secret key) in the
-environment or in a .env file at the repo root. The secret key bypasses row-level security:
-never commit it or put it in the site.
+Loading needs --to and that server's JWT_SECRET (in Railway, under the Functions service's variables), asked for at a
+hidden prompt; the loader builds the service key from it. A ready-made service key also works, at the prompt or in
+SUPABASE_SECRET_KEY. Either bypasses row-level security: never save it in a file, commit it or put it in the site.
 """
-import argparse, csv, json, os, re, ssl, sys, urllib.error, urllib.parse, urllib.request
+import argparse, base64, csv, getpass, hashlib, hmac, json, os, re, ssl, sys, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -42,15 +43,21 @@ BUCKET = 'course-media'
 SSL = ssl.create_default_context(cafile='/etc/ssl/cert.pem' if Path('/etc/ssl/cert.pem').exists() else None)
 
 
-def load_env():
-    env = dict(os.environ)
-    dotenv = REPO / '.env'
-    if dotenv.exists():
-        for line in dotenv.read_text().splitlines():
-            m = re.match(r'\s*([A-Z_]+)\s*=\s*(.*?)\s*$', line)
-            if m and m.group(1) not in env:
-                env[m.group(1)] = m.group(2).strip('\'"')
-    return env
+def server_url(to):
+    """The address for --to: 'production' (as the live site uses), 'staging' (STAGING_AUTH_URL in .env) or a
+    local test server."""
+    if to == 'production':
+        m = re.search(r"SUPABASE_URL = '([^']+)'", (REPO / 'site/assets/config.js').read_text())
+        return m.group(1) if m else sys.exit('No server address in site/assets/config.js.')
+    if to == 'staging':
+        dotenv = REPO / '.env'
+        m = re.search(r'^STAGING_AUTH_URL\s*=\s*[\'"]?([^\s\'"]+)', dotenv.read_text() if dotenv.exists() else '', re.M)
+        if not m or m.group(1).rstrip('/') == server_url('production').rstrip('/'):
+            sys.exit('Set STAGING_AUTH_URL (the staging address, not production) in .env: see .env.example.')
+        return m.group(1)
+    if re.fullmatch(r'http://(localhost|127\.0\.0\.1):\d+', to):
+        return to
+    sys.exit('--to must be production or staging.')
 
 
 def youtube_id(url):
@@ -238,13 +245,30 @@ def read_folder(folder):
     return manifest, cohorts, perspectives, problems
 
 
+def service_key(secret):
+    """What was typed at the prompt → a key. A service key is used as it is; a JWT_SECRET is turned into the
+    server's service_role key. The server's gateway only accepts that exact key, so the claims and their order
+    must match services/functions/supabase-keys.sh."""
+    if secret.startswith(('eyJ', 'sb_secret_')):
+        return secret
+    if len(secret) < 32:
+        sys.exit("That isn't a JWT_SECRET (at least 32 characters) or a service key: nothing loaded.")
+
+    def b64(data):
+        return base64.urlsafe_b64encode(data).rstrip(b'=').decode()
+    content = '.'.join(b64(json.dumps(part, separators=(',', ':')).encode()) for part in (
+        {'alg': 'HS256', 'typ': 'JWT'},
+        {'role': 'service_role', 'iss': 'supabase', 'iat': 1767225600, 'exp': 2082758400}))
+    return content + '.' + b64(hmac.new(secret.encode(), content.encode(), hashlib.sha256).digest())
+
+
 class Supabase:
     def __init__(self, url, key):
         self.url, self.key = url.rstrip('/'), key
 
     def request(self, method, path, body=None, headers=None, raw=None):
         data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-        h = {'apikey': self.key, 'Content-Type': 'application/json'}  # new-style keys go in apikey only
+        h = {**self.auth(), 'Content-Type': 'application/json'}
         h.update(headers or {})
         req = urllib.request.Request(self.url + path, data=data, method=method, headers=h)
         try:
@@ -253,6 +277,11 @@ class Supabase:
                 return json.loads(text) if text else None
         except urllib.error.HTTPError as e:
             sys.exit(f'{method} {path} failed: {e.code} {e.read().decode()}')
+
+    def auth(self):
+        # New-style (sb_secret_) keys go in apikey only; the older JWT keys must also be the bearer token.
+        bearer = {'Authorization': f'Bearer {self.key}'} if self.key.startswith('eyJ') else {}
+        return {'apikey': self.key, **bearer}
 
     def upsert(self, table, rows):
         return self.request('POST', f'/rest/v1/{table}', rows,
@@ -267,10 +296,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('folder', type=Path)
     ap.add_argument('--check', action='store_true', help='validate the folder without loading anything')
+    ap.add_argument('--to', help='where to load: production or staging')
     ap.add_argument('--publish', action='store_true', help='make the session visible to members')
     ap.add_argument('--cohort', help="load only this cohort's material (not the shared parts)")
     ap.add_argument('--check-links', action='store_true', help="with --check: also look up each video's YouTube link")
     args = ap.parse_args()
+    if not args.check and not args.to:
+        ap.error('say where to load: --to staging or --to production (or use --check)')
+    url = None if args.check else server_url(args.to)
 
     folder = args.folder.expanduser()
     manifest, cohorts, perspectives, problems = read_folder(folder)
@@ -300,18 +333,20 @@ def main():
         print('OK: nothing loaded (--check).')
         return
 
-    env = load_env()
-    if not env.get('SUPABASE_URL') or not env.get('SUPABASE_SECRET_KEY'):
-        sys.exit('Set SUPABASE_URL and SUPABASE_SECRET_KEY (in the environment or .env).')
-    db = Supabase(env['SUPABASE_URL'], env['SUPABASE_SECRET_KEY'])
+    print(f'Loading into {args.to.upper()}: {url}')
+    key = os.environ.get('SUPABASE_SECRET_KEY') or service_key(getpass.getpass(f'JWT_SECRET for {args.to} (hidden): ').strip())
+    db = Supabase(url, key)
     # Check the database is up to date before changing anything (the newest table the loader writes to).
     try:
         urllib.request.urlopen(urllib.request.Request(f"{db.url}/rest/v1/perspectives?select=id&limit=1",
-                                                      headers={'apikey': db.key}), context=SSL)
+                                                      headers=db.auth()), context=SSL)
     except urllib.error.HTTPError as e:
         if e.code == 404:
             sys.exit('The database has no perspectives table yet: run '
-                     'supabase/migrations/20261010000000_move_people_songs_and_words.sql in the Supabase SQL editor first.')
+                     'supabase/migrations/20261010000000_move_people_songs_and_words.sql on that database first.')
+        if e.code in (401, 403):
+            sys.exit(f"The {args.to} server didn't accept that key: check you copied JWT_SECRET from that "
+                     "environment's Functions variables. Nothing was loaded.")
         raise
 
     slides = sorted({name for seg in manifest['segments'] for name in seg['slides']})

@@ -1,23 +1,21 @@
 # Loading a session onto the site
 
 Session content is never committed to this repo. It lives in the `Sessions/` folder inside the project,
-which git ignores, and is loaded into Supabase, where only invited people can see it.
+which git ignores, and is loaded into the FiD database, where only invited people can see it.
 That folder isn't backed up by GitHub, so make sure your Mac's own backup covers it.
 
-## One-off setup
+## Where it loads, and the key
 
-1. **Database.** In Supabase, **SQL Editor → New query**: paste
-   `supabase/migrations/20261001000000_sessions.sql` and run it. This adds the course, session, segment,
-   contribution and progress tables, and the private `course-media` bucket for slides.
-2. **Secret key.** In **Project Settings → API Keys**, create or copy a **secret** key (`sb_secret_…`).
-   Put it in a file called `.env` at the top of this repo (it's ignored by git):
+FiD runs on Railway. Every load says where it goes: `--to staging` (the test site) or `--to production` (the live
+site). There is no default.
 
-   ```
-   SUPABASE_URL=https://qlfzuimffvvpzraeebjp.supabase.co
-   SUPABASE_SECRET_KEY=sb_secret_…
-   ```
+- **Production** uses the address in `site/assets/config.js`.
+- **Staging** uses `STAGING_AUTH_URL` from `.env` (see `.env.example`).
+- **The key:** the loader asks for `JWT_SECRET` at a hidden prompt each time and builds the service key from it. Copy
+  it from Railway: the project for that environment, **Functions** service, **Variables**. (`SERVICE_ROLE_KEY` there is
+  left blank on purpose.) It can read and change everything, so never save it in a file or put it in the repo or chat.
 
-   This key can read and change everything, so keep it out of the site, the repo and chat.
+Load into staging first when the loader or the database has changed.
 
 ## The session folder
 
@@ -94,19 +92,19 @@ Load it. A new session starts as a **draft** that only admins can see, so you ca
 reloading a session that's already published keeps it published:
 
 ```bash
-python3 pipeline/load_session.py Sessions/fid-1
+python3 pipeline/load_session.py Sessions/fid-1 --to production
 ```
 
 When you're happy, **publish** it to members:
 
 ```bash
-python3 pipeline/load_session.py Sessions/fid-1 --publish
+python3 pipeline/load_session.py Sessions/fid-1 --to production --publish
 ```
 
 To load just one cohort's material (say, after a new cohort has had the session):
 
 ```bash
-python3 pipeline/load_session.py Sessions/fid-1 --cohort individuals-october-2026
+python3 pipeline/load_session.py Sessions/fid-1 --to production --cohort individuals-october-2026
 ```
 
 Reloading is safe: it updates the parts, replaces each loaded cohort's talks, songs, table write-ups, prayers and
