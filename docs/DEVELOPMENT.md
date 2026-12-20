@@ -50,6 +50,7 @@ python3 run-local.py      # http://localhost:8020
 1. Branch from `railway-migration` and open a pull request into it.
 2. Try the change on staging before production, and say in the pull request what was and was not tested.
 3. Never copy production keys, variables or data into local files or staging. Never load session content
-   (`pipeline/load_session.py`) into production from an experiment.
+   (`pipeline/load_session.py`) into production from an experiment. Tim's live load is the one exception that uses a
+   production key on his Mac: typed at the loader's hidden prompt, never saved (see `docs/LOADING-SESSIONS.md`).
 4. Database changes: add a migration in `supabase/migrations/`, extend the tests, apply to staging first.
 5. Never commit gated content, personal data or secrets. The repo is public.
