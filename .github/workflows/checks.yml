@@ -1,0 +1,26 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [fid-staging]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: No private files or keys
+        run: sh .github/check-files.sh
+      - name: Database rules
+        working-directory: supabase/tests
+        run: npm ci && npm test
+      - name: Scripts parse
+        run: |
+          python3 -m py_compile run-local.py pipeline/*.py
+          for f in $(git ls-files 'site/*.js'); do node --input-type=module --check < "$f" || { echo "$f"; exit 1; }; done
+      - name: Site image builds
+        run: docker build -q .
