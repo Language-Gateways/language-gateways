@@ -2,6 +2,8 @@
 
 ## Branches
 
+The repository is `Language-Gateways/language-gateways` (moved from `timfnash` on 22 December 2026).
+
 | Branch | Use |
 |---|---|
 | `railway-migration` | **Production** (fid.languagegateways.com). Merge PRs only when Tim approves. |
