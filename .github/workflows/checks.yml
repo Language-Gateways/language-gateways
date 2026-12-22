@@ -1,0 +1,33 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [learn-the-script-staging]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: No private files or keys
+        run: sh .github/check-files.sh
+      - name: Database rules
+        working-directory: supabase/tests
+        run: npm ci && npm test
+      - name: Scripts parse
+        run: |
+          python3 -m py_compile learn-the-script/*.py pipeline/*.py
+          for f in $(git ls-files 'learn-the-script/site/*.js'); do node --check "$f" || exit 1; done
+      - name: App starts and lists languages
+        working-directory: learn-the-script
+        run: |
+          pip install -q -r requirements.txt
+          python3 server.py --port 8099 > /tmp/server.log 2>&1 &
+          curl -sf --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:8099/api/languages > /dev/null || { cat /tmp/server.log; exit 1; }
